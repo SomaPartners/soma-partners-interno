@@ -2633,7 +2633,10 @@ function imprimirRelatorio360(){
   if(!_relatorio360FuncId) return;
   const f=equipe.find(x=>x.id===_relatorio360FuncId);
   if(!f) return;
-  const resps=respostas360.filter(r=>r.avaliado_id===_relatorio360FuncId);
+  // Aplica o mesmo filtro de rodadas ativo na aba Individual
+  const rodadasAtv=window._rodadasSelecionadas&&window._rodadasSelecionadas.size<rodadas360.length?window._rodadasSelecionadas:null;
+  const resps=respostas360.filter(r=>r.avaliado_id===_relatorio360FuncId&&(!rodadasAtv||rodadasAtv.has(r.rodada_id)));
+  const rodadasLabel=rodadasAtv?[...rodadasAtv].map(id=>rodadas360.find(r=>r.id===id)?.nome||id).filter(Boolean).join(', '):'Todas as rodadas';
 
   const medias=CRITERIOS_360.map(c=>{
     const ns=resps.flatMap(r=>(r.criterios||[]).filter(x=>x.id===c.id).map(x=>x.nota).filter(x=>x!==null&&x!==undefined));
@@ -2720,6 +2723,7 @@ function imprimirRelatorio360(){
     <div>
       <div style="font-size:9px;font-weight:800;letter-spacing:3px;text-transform:uppercase;color:#c9963c;margin-bottom:6px">SOMA PARTNERS · AVALIAÇÃO 360°</div>
       <div style="font-size:26px;font-weight:900;color:#111;line-height:1.1">${f.nome}</div>
+      <div style="font-size:10px;color:#9ca3af;margin-top:4px">📊 ${rodadasLabel}</div>
       <div style="font-size:12px;color:#6b7280;margin-top:5px">${f.cargo||'Colaborador'} · ${totalAv} avaliador${totalAv!==1?'es':''} em ${totalRod} rodada${totalRod!==1?'s':''}</div>
       ${badgesHtml}
     </div>
