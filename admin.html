@@ -485,12 +485,10 @@ body{display:flex;flex-direction:column;overflow:hidden}
 
     <!-- TAB: INDIVIDUAL -->
     <div id="avaltab-individual">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-        <div style="display:flex;align-items:center;gap:8px">
-          <span style="font-size:11px;font-weight:700;color:rgba(255,255,255,0.4);letter-spacing:0.5px">RODADA</span>
-          <select id="filtro-rodada-individual" class="toolbar-select" onchange="renderAvaliacoes()" style="min-width:160px">
-            <option value="">Todas as rodadas</option>
-          </select>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <span style="font-size:11px;font-weight:700;color:rgba(255,255,255,0.4);letter-spacing:0.5px">RODADAS</span>
+          <div id="filtro-rodadas-pills" style="display:flex;flex-wrap:wrap;gap:6px"></div>
         </div>
         <button class="btn btn-primary" onclick="abrirModalAval()">
           <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
@@ -2360,20 +2358,31 @@ function renderAvaliacoes(){
   const container=document.getElementById('tbl-avaliacoes');
   if(!container) return;
 
-  // Popular select de rodadas
-  const selRodada=document.getElementById('filtro-rodada-individual');
-  if(selRodada){
-    const valorAtual=selRodada.value;
-    selRodada.innerHTML='<option value="">Todas as rodadas</option>'+
-      rodadas360.map(r=>`<option value="${r.id}"${r.id===valorAtual?' selected':''}>${r.nome||r.id}</option>`).join('');
+  // Popular pills de rodadas (multi-seleção)
+  const pillsDiv=document.getElementById('filtro-rodadas-pills');
+  if(pillsDiv&&pillsDiv.children.length===0){
+    // Inicializa com todas selecionadas
+    window._rodadasSelecionadas=new Set(rodadas360.map(r=>r.id));
+    const renderPills=()=>{
+      pillsDiv.innerHTML=rodadas360.map(r=>{
+        const on=window._rodadasSelecionadas.has(r.id);
+        return`<button onclick="window._rodadasSelecionadas.has('${r.id}')?window._rodadasSelecionadas.delete('${r.id}'):window._rodadasSelecionadas.add('${r.id}');renderAvaliacoes()" style="padding:5px 13px;border-radius:20px;font-size:11px;font-weight:700;font-family:'Montserrat',sans-serif;cursor:pointer;border:1px solid ${on?'rgba(201,150,60,0.6)':'rgba(255,255,255,0.12)'};background:${on?'rgba(201,150,60,0.15)':'rgba(255,255,255,0.04)'};color:${on?'#c9963c':'rgba(255,255,255,0.4)'};transition:all 0.15s">${r.nome||r.id}</button>`;
+      }).join('');
+    };
+    renderPills();
+    // Guarda referência para re-render
+    window._renderRodadaPills=renderPills;
+  } else if(window._renderRodadaPills){
+    window._renderRodadaPills();
   }
-  const rodadaFiltro=selRodada?selRodada.value:'';
+  if(!window._rodadasSelecionadas) window._rodadasSelecionadas=new Set(rodadas360.map(r=>r.id));
+  const rodadasAtivas=window._rodadasSelecionadas;
 
   // Consolidar dados do 360° por pessoa
   const ativos=equipe.filter(f=>f.status==='ativo');
   const comDados=ativos.map(f=>{
     const respsAll=respostas360.filter(r=>r.avaliado_id===f.id);
-    const resps=rodadaFiltro?respsAll.filter(r=>r.rodada_id===rodadaFiltro):respsAll;
+    const resps=rodadasAtivas.size<rodadas360.length?respsAll.filter(r=>rodadasAtivas.has(r.rodada_id)):respsAll;
     if(!resps.length) return null;
 
     // Média por critério
@@ -2419,7 +2428,7 @@ function renderAvaliacoes(){
 
   // Radar por critério em cada card
   cardsDiv.innerHTML=comDados.map(({f,mediaGeral,fortes,melhorar,fracos,comentarios,totalAvaliadores,totalRodadas})=>{
-    const respsF=respostas360.filter(r=>r.avaliado_id===f.id&&(!rodadaFiltro||r.rodada_id===rodadaFiltro));
+    const respsF=respostas360.filter(r=>r.avaliado_id===f.id&&(rodadasAtivas.size>=rodadas360.length||rodadasAtivas.has(r.rodada_id)));
     const criteriosData=CRITERIOS_360.map(c=>{
       const ns=respsF.flatMap(r=>(r.criterios||[]).filter(x=>x.id===c.id).map(x=>x.nota).filter(x=>x!=null));
       return{key:c.id,label:c.label,value:ns.length?ns.reduce((a,b)=>a+b,0)/ns.length:0};
